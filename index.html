@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>バーンズリーシダ IFS アトラクタ</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  body { background: #0a0a0a; }
+  canvas { display: block; image-rendering: pixelated; }
+  input[type=range] { accent-color: #4ade80; }
+  input[type=number] { background: #1e1e1e; color: #e5e7eb; border: 1px solid #374151; }
+  select { background: #1e1e1e; color: #e5e7eb; border: 1px solid #374151; }
+  .param-cell input { width: 70px; font-size: 12px; padding: 2px 4px; border-radius: 4px; }
+  #progress-bar { transition: width 0.1s; }
+</style>
+</head>
+<body class="text-gray-200 min-h-screen">
+<div class="max-w-6xl mx-auto p-4">
+  <h1 class="text-2xl font-bold text-green-400 mb-1">🌿 バーンズリーシダ IFS アトラクタ</h1>
+  <p class="text-gray-400 text-sm mb-1">Michael Barnsley の反復関数系（IFS）フラクタル — 点 500,000 個</p>
+  <p class="text-xs text-yellow-600 mb-4">本ツールは娯楽・数学教育目的です。公知の数学アルゴリズムを使用。</p>
+
+  <div class="flex flex-col lg:flex-row gap-4">
+    <!-- Canvas -->
+    <div class="flex-shrink-0">
+      <div class="relative">
+        <canvas id="canvas" width="800" height="600" class="rounded-lg border border-gray-700"></canvas>
+        <div id="progress-container" class="absolute bottom-2 left-2 right-2 bg-black/60 rounded p-1 hidden">
+          <div class="text-xs text-gray-300 mb-1">描画中...</div>
+          <div class="bg-gray-700 rounded h-2">
+            <div id="progress-bar" class="bg-green-400 h-2 rounded" style="width:0%"></div>
+          </div>
+        </div>
+      </div>
+      <div class="mt-2 flex gap-2">
+        <button id="btn-draw" class="bg-green-600 hover:bg-green-500 px-4 py-2 rounded font-bold text-sm" aria-label="描画開始">描画</button>
+        <button id="btn-download" class="bg-gray-700 hover:bg-gray-600 px-4 py-2 rounded text-sm" aria-label="PNG保存">PNG保存</button>
+        <button id="btn-reset" class="bg-gray-700 hover:bg-gray-600 px-4 py-2 rounded text-sm" aria-label="リセット">リセット</button>
+      </div>
+    </div>
+
+    <!-- Controls -->
+    <div class="flex-1 space-y-4 overflow-auto max-h-[700px]">
+      <!-- Preset -->
+      <div class="bg-gray-900 rounded-lg p-3 border border-gray-700">
+        <label class="block text-sm font-semibold text-green-400 mb-2" for="preset-select">プリセット</label>
+        <select id="preset-select" class="w-full rounded px-2 py-1 text-sm" aria-label="プリセット選択">
+          <option value="barnsley_fern">バーンズリーシダ（原典）</option>
+          <option value="thorn">とげ葉</option>
+          <option value="maple_leaf">カエデ葉</option>
+          <option value="spiral">スパイラル</option>
+          <option value="tree">樹木</option>
+          <option value="cyclone">サイクロン</option>
+          <option value="dragon">龍</option>
+          <option value="seaweed">海藻</option>
+          <option value="coral">珊瑚</option>
+          <option value="crystal">結晶</option>
+        </select>
+      </div>
+
+      <!-- Color -->
+      <div class="bg-gray-900 rounded-lg p-3 border border-gray-700">
+        <label class="block text-sm font-semibold text-green-400 mb-2" for="color-select">配色</label>
+        <select id="color-select" class="w-full rounded px-2 py-1 text-sm" aria-label="配色選択">
+          <option value="green">グリーン（森林）</option>
+          <option value="sepia">セピア（ヴィンテージ）</option>
+          <option value="cyan">シアン（水中）</option>
+          <option value="gold">ゴールド（秋）</option>
+          <option value="rainbow">レインボー（深さ別）</option>
+          <option value="fire">炎（赤-橙-黄）</option>
+          <option value="mono">モノクロ</option>
+          <option value="neon">ネオン（紫-ピンク）</option>
+        </select>
+      </div>
+
+      <!-- Points -->
+      <div class="bg-gray-900 rounded-lg p-3 border border-gray-700">
+        <label class="block text-sm font-semibold text-green-400 mb-1" for="points-slider">
+          点数: <span id="points-val">500000</span>
+        </label>
+        <input id="points-slider" type="range" min="50000" max="500000" step="50000" value="500000" class="w-full" aria-label="点数">
+      </div>
+
+      <!-- Transform params -->
+      <div class="bg-gray-900 rounded-lg p-3 border border-gray-700">
+        <div class="text-sm font-semibold text-green-400 mb-2">アフィン変換パラメータ</div>
+        <div class="text-xs text-gray-400 mb-2">xₙ₊₁ = a·x + b·y + e, yₙ₊₁ = c·x + d·y + f</div>
+        <div class="overflow-x-auto">
+          <table class="text-xs w-full" role="table" aria-label="変換パラメータ">
+            <thead>
+              <tr class="text-gray-400">
+                <th class="text-left pr-2 py-1">変換</th>
+                <th class="px-1 py-1">a</th>
+                <th class="px-1 py-1">b</th>
+                <th class="px-1 py-1">c</th>
+                <th class="px-1 py-1">d</th>
+                <th class="px-1 py-1">e</th>
+                <th class="px-1 py-1">f</th>
+                <th class="px-1 py-1">確率</th>
+              </tr>
+            </thead>
+            <tbody id="param-table">
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Info -->
+      <div class="bg-gray-900 rounded-lg p-3 border border-gray-700 text-xs text-gray-400 space-y-1">
+        <div><span class="text-green-400">IFS</span>とは反復関数系。確率的にアフィン変換を選び点を射影することでフラクタルが出現する。</div>
+        <div>バーンズリーシダは 1988年 Michael Barnsley の著作 "Fractals Everywhere" で発表。</div>
+        <div id="info-stats" class="text-gray-500">—</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const STORAGE_KEY = 'app-factory-barnsley-fern-attractor-v1';
+
+// Presets: [a,b,c,d,e,f,prob] x4
+const PRESETS = {
+  barnsley_fern: {
+    name: 'バーンズリーシダ（原典）',
+    transforms: [
+      [0,0,0,0.16,0,0,0.01],
+      [0.85,0.04,-0.04,0.85,0,1.6,0.85],
+      [0.2,-0.26,0.23,0.22,0,1.6,0.07],
+      [-0.15,0.28,0.26,0.24,0,0.44,0.07]
+    ]
+  },
+  thorn: {
+    name: 'とげ葉',
+    transforms: [
+      [0.1,0,0,0.16,0,0,0.05],
+      [0.82,0.08,-0.08,0.82,0,1.6,0.80],
+      [0.25,-0.3,0.26,0.24,0,0.44,0.08],
+      [-0.2,0.3,0.28,0.26,0,0.44,0.07]
+    ]
+  },
+  maple_leaf: {
+    name: 'カエデ葉',
+    transforms: [
+      [0,0,0,0.25,0,0,0.02],
+      [0.95,0.002,-0.002,0.93,−0.002,0.5,0.84],
+      [0.035,-0.11,0.27,0.01,−0.05,0.005,0.07],
+      [-0.04,0.11,0.27,0.01,0.047,0.06,0.07]
+    ]
+  },
+  spiral: {
+    name: 'スパイラル',
+    transforms: [
+      [0.787879,-0.424242,0.242424,0.859848,-0.5,-0.05,0.90],
+      [-0.121212,0.257576,0.151515,0.053030,-0.05,0.07,0.05],
+      [0.181818,-0.136364,0.090909,0.181818,0.10,0.4,0.04],
+      [0,0,0,0.25,0,0,0.01]
+    ]
+  },
+  tree: {
+    name: '樹木',
+    transforms: [
+      [0,0,0,0.5,0,0,0.05],
+      [0.42,-0.42,0.42,0.42,0,0.2,0.40],
+      [0.42,0.42,-0.42,0.42,0,0.2,0.40],
+      [0.1,0,0,0.1,0,0.2,0.15]
+    ]
+  },
+  cyclone: {
+    name: 'サイクロン',
+    transforms: [
+      [0.5,0,0,0.5,0,0,0.35],
+      [0.5,0,0,0.5,0.5,0,0.35],
+      [0.5,0,0,0.5,0.25,0.5,0.20],
+      [0.25,0,0,0.25,0.37,0.12,0.10]
+    ]
+  },
+  dragon: {
+    name: '龍',
+    transforms: [
+      [0.5,-0.5,0.5,0.5,0,0,0.50],
+      [-0.5,-0.5,0.5,-0.5,1,0,0.50],
+      [0.1,0,0,0.1,0,0,0.00],
+      [0.1,0,0,0.1,0,0,0.00]
+    ]
+  },
+  seaweed: {
+    name: '海藻',
+    transforms: [
+      [0,0,0,0.18,0,0,0.01],
+      [0.838,0.016,-0.012,0.838,0.05,1.2,0.85],
+      [0.134,-0.22,0.18,0.156,0.15,1.62,0.07],
+      [-0.134,0.24,0.22,0.156,0.25,0.44,0.07]
+    ]
+  },
+  coral: {
+    name: '珊瑚',
+    transforms: [
+      [0.02,0,0,0.02,0,0.5,0.03],
+      [0.82,0.05,-0.05,0.82,0,1.6,0.76],
+      [0.18,-0.2,0.18,0.18,-0.1,1.62,0.10],
+      [-0.16,0.2,0.18,0.16,0.1,0.44,0.11]
+    ]
+  },
+  crystal: {
+    name: '結晶',
+    transforms: [
+      [0.333,0,0,0.333,0,0,0.34],
+      [0.333,0,0,0.333,0.666,0,0.33],
+      [0.333,0,0,0.333,0.333,0.577,0.33],
+      [0.1,0,0,0.1,0,0,0.00]
+    ]
+  }
+};
+
+const COLORS = {
+  green: (i, total) => `hsl(${100+i/total*30},${60+i/total*30}%,${25+i/total*45}%)`,
+  sepia: (i, total) => {
+    const t = i/total;
+    const r = Math.floor(80 + t*120), g = Math.floor(50+t*80), b = Math.floor(20+t*40);
+    return `rgb(${r},${g},${b})`;
+  },
+  cyan: (i, total) => `hsl(${185+i/total*20},70%,${20+i/total*55}%)`,
+  gold: (i, total) => {
+    const t = i/total;
+    return `hsl(${35+t*15},${70+t*20}%,${20+t*55}%)`;
+  },
+  rainbow: (i, total) => `hsl(${(i/total)*360},80%,50%)`,
+  fire: (i, total) => {
+    const t = i/total;
+    if(t<0.5) return `hsl(0,90%,${10+t*60}%)`;
+    return `hsl(${(t-0.5)*80},90%,${40+t*35}%)`;
+  },
+  mono: (i, total) => {
+    const v = Math.floor(30 + (i/total)*200);
+    return `rgb(${v},${v},${v})`;
+  },
+  neon: (i, total) => `hsl(${270+i/total*90},90%,${25+i/total*50}%)`
+};
+
+let state = {
+  preset: 'barnsley_fern',
+  color: 'green',
+  points: 500000,
+  transforms: JSON.parse(JSON.stringify(PRESETS.barnsley_fern.transforms))
+};
+
+// Load from localStorage
+try {
+  const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+  if(saved.preset) state.preset = saved.preset;
+  if(saved.color) state.color = saved.color;
+  if(saved.points) state.points = saved.points;
+  if(saved.transforms) state.transforms = saved.transforms;
+} catch(e) {}
+
+function saveState() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+}
+
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+
+function buildParamTable() {
+  const tbody = document.getElementById('param-table');
+  tbody.innerHTML = '';
+  const labels = ['f₁', 'f₂', 'f₃', 'f₄'];
+  const fields = ['a','b','c','d','e','f','p'];
+  state.transforms.forEach((tr, i) => {
+    const row = document.createElement('tr');
+    row.className = 'param-row';
+    const tdLabel = document.createElement('td');
+    tdLabel.textContent = labels[i];
+    tdLabel.className = 'text-green-400 font-mono pr-2 py-1';
+    row.appendChild(tdLabel);
+    fields.forEach((field, fi) => {
+      const td = document.createElement('td');
+      td.className = 'param-cell px-1 py-1';
+      const input = document.createElement('input');
+      input.type = 'number';
+      input.step = '0.01';
+      input.value = tr[fi];
+      input.className = 'rounded text-center';
+      input.setAttribute('aria-label', `変換${i+1} ${field}`);
+      input.addEventListener('change', () => {
+        state.transforms[i][fi] = parseFloat(input.value) || 0;
+        // Fix probabilities to sum to 1
+        saveState();
+      });
+      td.appendChild(input);
+      row.appendChild(td);
+    });
+    tbody.appendChild(row);
+  });
+}
+
+function applyPreset(name) {
+  const p = PRESETS[name];
+  if(!p) return;
+  state.transforms = JSON.parse(JSON.stringify(p.transforms));
+  buildParamTable();
+  saveState();
+}
+
+let drawTimeout = null;
+let animFrame = null;
+
+function drawFern() {
+  if(animFrame) cancelAnimationFrame(animFrame);
+  clearTimeout(drawTimeout);
+
+  const prog = document.getElementById('progress-container');
+  const bar = document.getElementById('progress-bar');
+  prog.classList.remove('hidden');
+  bar.style.width = '0%';
+
+  const W = canvas.width, H = canvas.height;
+  const imageData = ctx.createImageData(W, H);
+  const data = imageData.data;
+
+  // Background
+  const bgColor = [10, 10, 10];
+  for(let i=0; i<W*H*4; i+=4) {
+    data[i]=bgColor[0]; data[i+1]=bgColor[1]; data[i+2]=bgColor[2]; data[i+3]=255;
+  }
+
+  const transforms = state.transforms;
+  // Normalize probabilities
+  const rawProbs = transforms.map(t => Math.max(0, t[6]));
+  const totalP = rawProbs.reduce((a,b)=>a+b, 0) || 1;
+  const cumProbs = [];
+  let cum = 0;
+  rawProbs.forEach(p => { cum += p/totalP; cumProbs.push(cum); });
+
+  // Find bounds first
+  let x=0, y=0;
+  let minX=Infinity, maxX=-Infinity, minY=Infinity, maxY=-Infinity;
+  for(let i=0; i<10000; i++) {
+    const r = Math.random();
+    let ti = 0;
+    while(ti < cumProbs.length-1 && r > cumProbs[ti]) ti++;
+    const [a,b,c,d,e,f] = transforms[ti];
+    const nx = a*x + b*y + e;
+    const ny = c*x + d*y + f;
+    x=nx; y=ny;
+    if(i>10) { minX=Math.min(minX,x); maxX=Math.max(maxX,x); minY=Math.min(minY,y); maxY=Math.max(maxY,y); }
+  }
+
+  const rangeX = maxX - minX || 1;
+  const rangeY = maxY - minY || 1;
+  const scale = Math.min((W-40)/rangeX, (H-40)/rangeY) * 0.9;
+  const offX = (W - rangeX*scale)/2 - minX*scale;
+  const offY = (H - rangeY*scale)/2 + maxY*scale;
+
+  const N = state.points;
+  const colorFn = COLORS[state.color] || COLORS.green;
+  const CHUNK = 5000;
+  let drawn = 0;
+  x=0; y=0;
+
+  function drawChunk() {
+    const end = Math.min(drawn + CHUNK, N);
+    for(let i=drawn; i<end; i++) {
+      const r = Math.random();
+      let ti = 0;
+      while(ti < cumProbs.length-1 && r > cumProbs[ti]) ti++;
+      const [a,b,c,d,ef,f] = transforms[ti];
+      const nx = a*x + b*y + ef;
+      const ny = c*x + d*y + f;
+      x=nx; y=ny;
+
+      const px = Math.round(x*scale + offX);
+      const py = Math.round(offY - y*scale);
+      if(px>=0 && px<W && py>=0 && py<H) {
+        const idx = (py*W+px)*4;
+        // Color by y-position (height)
+        const colorStr = colorFn(i, N);
+        // Parse color string — use simple HSL
+        // For performance, compute color inline
+        const t = (y - minY) / rangeY;
+        let r2,g,b2;
+        const cs = state.color;
+        if(cs==='green') {
+          const h = 100+t*30, s=60+t*30, l=25+t*45;
+          [r2,g,b2] = hslToRgb(h/360,(s/100),(l/100));
+        } else if(cs==='sepia') {
+          r2=Math.floor(80+t*120); g=Math.floor(50+t*80); b2=Math.floor(20+t*40);
+        } else if(cs==='cyan') {
+          [r2,g,b2] = hslToRgb((185+t*20)/360,0.7,(20+t*55)/100);
+        } else if(cs==='gold') {
+          [r2,g,b2] = hslToRgb((35+t*15)/360,(70+t*20)/100,(20+t*55)/100);
+        } else if(cs==='rainbow') {
+          [r2,g,b2] = hslToRgb(t,0.8,0.5);
+        } else if(cs==='fire') {
+          if(t<0.5) [r2,g,b2] = hslToRgb(0,0.9,(10+t*60)/100);
+          else [r2,g,b2] = hslToRgb((t-0.5)*80/360,0.9,(40+t*35)/100);
+        } else if(cs==='mono') {
+          const v=Math.floor(30+t*200); r2=v; g=v; b2=v;
+        } else { // neon
+          [r2,g,b2] = hslToRgb((270+t*90)/360,0.9,(25+t*50)/100);
+        }
+        // Blend (additive-like)
+        data[idx] = Math.min(255, data[idx] + r2);
+        data[idx+1] = Math.min(255, data[idx+1] + g);
+        data[idx+2] = Math.min(255, data[idx+2] + b2);
+      }
+    }
+    drawn = end;
+    bar.style.width = (drawn/N*100).toFixed(1)+'%';
+    ctx.putImageData(imageData, 0, 0);
+
+    if(drawn < N) {
+      animFrame = requestAnimationFrame(drawChunk);
+    } else {
+      prog.classList.add('hidden');
+      document.getElementById('info-stats').textContent =
+        `描画完了: ${N.toLocaleString()}点 | プリセット: ${PRESETS[state.preset]?.name || state.preset} | 配色: ${state.color}`;
+      saveState();
+    }
+  }
+
+  animFrame = requestAnimationFrame(drawChunk);
+}
+
+function hslToRgb(h, s, l) {
+  let r,g,b;
+  if(s===0){ r=g=b=l; }
+  else {
+    const hue2rgb=(p,q,t)=>{
+      if(t<0)t+=1; if(t>1)t-=1;
+      if(t<1/6)return p+(q-p)*6*t;
+      if(t<1/2)return q;
+      if(t<2/3)return p+(q-p)*(2/3-t)*6;
+      return p;
+    };
+    const q = l<0.5 ? l*(1+s) : l+s-l*s;
+    const p = 2*l-q;
+    r=hue2rgb(p,q,h+1/3); g=hue2rgb(p,q,h); b=hue2rgb(p,q,h-1/3);
+  }
+  return [Math.floor(r*255), Math.floor(g*255), Math.floor(b*255)];
+}
+
+// Init UI
+document.getElementById('preset-select').value = state.preset;
+document.getElementById('color-select').value = state.color;
+document.getElementById('points-slider').value = state.points;
+document.getElementById('points-val').textContent = state.points.toLocaleString();
+buildParamTable();
+
+document.getElementById('preset-select').addEventListener('change', e => {
+  state.preset = e.target.value;
+  applyPreset(state.preset);
+});
+document.getElementById('color-select').addEventListener('change', e => {
+  state.color = e.target.value;
+  saveState();
+});
+document.getElementById('points-slider').addEventListener('input', e => {
+  state.points = parseInt(e.target.value);
+  document.getElementById('points-val').textContent = state.points.toLocaleString();
+  saveState();
+});
+document.getElementById('btn-draw').addEventListener('click', drawFern);
+document.getElementById('btn-download').addEventListener('click', () => {
+  const a = document.createElement('a');
+  a.href = canvas.toDataURL('image/png');
+  a.download = `barnsley-fern-${state.preset}-${Date.now()}.png`;
+  a.click();
+});
+document.getElementById('btn-reset').addEventListener('click', () => {
+  state.preset = 'barnsley_fern';
+  state.color = 'green';
+  state.points = 500000;
+  state.transforms = JSON.parse(JSON.stringify(PRESETS.barnsley_fern.transforms));
+  document.getElementById('preset-select').value = 'barnsley_fern';
+  document.getElementById('color-select').value = 'green';
+  document.getElementById('points-slider').value = 500000;
+  document.getElementById('points-val').textContent = '500,000';
+  buildParamTable();
+  saveState();
+  ctx.fillStyle = '#0a0a0a';
+  ctx.fillRect(0,0,canvas.width,canvas.height);
+  document.getElementById('info-stats').textContent = '—';
+});
+
+// Initial draw
+drawFern();
+</script>
+</body>
+</html>
